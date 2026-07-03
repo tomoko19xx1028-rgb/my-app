@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>JANチェック</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    input { font-size: 20px; padding: 10px; width: 100%; margin-bottom: 15px; }
+    button { font-size: 20px; padding: 10px; width: 100%; }
+    .ok { color: green; font-weight: bold; }
+    .ng { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>JANチェック</h1>
+
+  <label>チェックシートJAN</label>
+  <input id="jan_sheet" placeholder="スキャンしてください">
+
+  <label>商品ラベルJAN</label>
+  <input id="jan_label" placeholder="スキャンしてください">
+
+  <p id="result"></p>
+
+  <button onclick="next()">次へ</button>
+
+  <script>
+    function next() {
+      const s = document.getElementById("jan_sheet").value;
+      const l = document.getElementById("jan_label").value;
+
+      if (!s || !l) {
+        alert("両方スキャンしてください");
+        return;
+      }
+
+      if (s !== l) {
+        document.getElementById("result").innerHTML =
+          "<span class='ng'>JANコードが一致しません</span>";
+        return;
+      }
+
+      document.getElementById("result").innerHTML =
+        "<span class='ok'>一致しました！</span>";
+
+      // 次の画面へ
+      setTimeout(() => {
+        window.location.href = "plu.html";
+      }, 800);
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>進捗管理</title>
+
+<style>
+  body {
+    font-family: sans-serif;
+    padding: 20px;
+  }
+
+  h1 {
+    margin-bottom: 20px;
+  }
+
+  /* ★ 全体進捗バー */
+  #overallBarContainer {
+    width: 100%;
+    background: #ddd;
+    height: 25px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  #overallBarFill {
+    height: 100%;
+    background: #4caf50;
+    width: 0%;
+    border-radius: 8px;
+    transition: 0.3s;
+  }
+
+  #overallNumbers {
+    font-size: 18px;
+    margin-bottom: 20px;
+  }
+
+  /* ★ 店舗プルダウン */
+  #storeSelect {
+    font-size: 20px;
+    padding: 8px;
+    width: 100%;
+    margin-bottom: 15px;
+  }
+
+  /* ★ 残アイテム一覧（表） */
+  table.item-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    margin-bottom: 20px;
+  }
+
+  table.item-table th,
+  table.item-table td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    font-size: 16px;
+  }
+
+  table.item-table th {
+    background: #f0f0f0;
+    font-weight: bold;
+  }
+
+  table.item-table td.qty {
+    text-align: right;
+    font-weight: bold;
+    color: #d9534f;
+    width: 120px;
+  }
+
+  /* ★ 店舗一覧（7列グリッド） */
+  .store-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .store-box {
+    border: 1px solid #ccc;
+    padding: 10px;
+    border-radius: 8px;
+    background: #f9f9f9;
+  }
+
+  .store-name {
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+
+  .store-count {
+    font-size: 14px;
+  }
+</style>
+</head>
+
+<body>
+<h1>進捗管理</h1>
+
+<!-- ★ 全体進捗バー -->
+<div id="overallBarContainer">
+  <div id="overallBarFill"></div>
+</div>
+<div id="overallNumbers"></div>
+
+<!-- ★ 店舗プルダウン -->
+<select id="storeSelect">
+  <option value="">店舗を選択</option>
+</select>
+
+<!-- ★ 店舗選択時の残アイテム一覧 -->
+<div id="itemDetail"></div>
+
+<!-- ★ 店舗一覧（7列グリッド） -->
+<div id="storeList" class="store-grid"></div>
+
+<script type="module">
+import {
+  getFirestore, collection, query, where, getDocs
+} from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+import { app } from "./firebaseConfig.js";
+
+const db = getFirestore(app);
+
+// ★ 今日の日付（JST）
+function getToday() {
+  const now = new Date();
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return jst.toISOString().slice(0, 10);
+}
+
+async function loadProgress() {
+  const today = getToday();
+
+  // ★ daily_plan（予定）
+  const planSnap = await getDocs(
+    query(collection(db, "daily_plan"), where("date", "==", today))
+  );
+
+  // ★ daily_result（完了）
+  const resultSnap = await getDocs(
+    query(collection(db, "daily_result"), where("date", "==", today))
+  );
+
+  // ★ 店舗ごとの PLU ごとの予定・完了を保持
+  const itemMap = {};
+
+  // 予定（商品種類ごと）
+  planSnap.forEach(doc => {
+    const d = doc.data();
+    const store = d.store_name;
+    const plu = d.plu_code;
+
+    if (!itemMap[store]) itemMap[store] = {};
+
+    itemMap[store][plu] = {
+      product: d.product_name,
+      planned: Number(d.planned_qty || 0),
+      completed: 0
+    };
+  });
+
+  // 完了数を反映
+  resultSnap.forEach(doc => {
+    const d = doc.data();
+    const store = d.store_name;
+    const plu = d.plu_code;
+
+    if (!itemMap[store] || !itemMap[store][plu]) return;
+
+    itemMap[store][plu].completed += Number(d.completed_qty || 0);
+  });
+
+  // ★ 全体進捗バー用の集計
+  let totalPlanned = 0;
+  let totalCompleted = 0;
+
+  Object.values(itemMap).forEach(storeObj => {
+    Object.values(storeObj).forEach(item => {
+      totalPlanned += item.planned;
+      totalCompleted += item.completed;
+    });
+  });
+
+  const percent = totalPlanned === 0 ? 0 : Math.floor((totalCompleted / totalPlanned) * 100);
+
+  document.getElementById("overallBarFill").style.width = percent + "%";
+  document.getElementById("overallNumbers").textContent =
+    `全体：${totalCompleted} / ${totalPlanned} パック（${percent}%）`;
+
+  // ★ 店舗プルダウン更新
+  const storeSelect = document.getElementById("storeSelect");
+  storeSelect.innerHTML = '<option value="">店舗を選択</option>';
+
+  Object.keys(itemMap)
+    .sort()
+    .forEach(store => {
+      const opt = document.createElement("option");
+      opt.value = store;
+      opt.textContent = store;
+      storeSelect.appendChild(opt);
+    });
+
+  // ★ 店舗一覧（残りアイテム数が0の店舗は非表示）
+  const container = document.getElementById("storeList");
+  container.innerHTML = "";
+
+  Object.keys(itemMap)
+    .sort()
+    .forEach(store => {
+      const items = itemMap[store];
+      let remainItems = 0;
+
+      Object.values(items).forEach(item => {
+        const remain = item.planned - item.completed;
+        if (remain > 0) remainItems++;
+      });
+
+      if (remainItems === 0) return;
+
+      const div = document.createElement("div");
+      div.className = "store-box";
+
+      div.innerHTML = `
+        <div class="store-name">${store}</div>
+        <div class="store-count">残りアイテム数：${remainItems}</div>
+      `;
+
+      container.appendChild(div);
+    });
+
+  // ★ 店舗選択時の残アイテム一覧（表形式）
+  storeSelect.onchange = () => {
+    const store = storeSelect.value;
+    const detail = document.getElementById("itemDetail");
+
+    if (!store) {
+      detail.innerHTML = "";
+      return;
+    }
+
+    const items = itemMap[store];
+
+    let html = `<h3>${store} の残アイテム</h3>`;
+
+    html += `
+      <table class="item-table">
+        <tr>
+          <th>商品名</th>
+          <th>残パック数</th>
+        </tr>
+    `;
+
+    Object.values(items).forEach(item => {
+      const remain = item.planned - item.completed;
+      if (remain > 0) {
+        html += `
+          <tr>
+            <td>${item.product}</td>
+            <td class="qty">${remain}</td>
+          </tr>
+        `;
+      }
+    });
+
+    html += `</table>`;
+
+    detail.innerHTML = html;
+  };
+}
+
+loadProgress();
+</script>
+
+</body>
+</html>

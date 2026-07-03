@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>PLUスキャン</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; }
+  input, select { font-size: 22px; padding: 10px; width: 100%; margin-bottom: 15px; }
+  button { font-size: 22px; padding: 10px; width: 100%; }
+</style>
+
+<script type="module">
+import {
+  getFirestore, collection, query, where, getDocs
+} from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+import { app } from "./firebaseConfig.js";
+
+const db = getFirestore(app);
+
+async function searchPLU() {
+  const plu = document.getElementById("plu").value;
+  if (!plu) return;
+
+  const planRef = collection(db, "daily_plan");
+  const q = query(planRef, where("plu_code", "==", plu));  // ←日付条件削除
+  const snap = await getDocs(q);
+
+  if (snap.empty) {
+    document.getElementById("product").textContent = "該当商品がありません";
+    return;
+  }
+
+  const stores = new Set();
+  let productName = "";
+
+  snap.forEach(doc => {
+    const d = doc.data();
+    productName = d.product_name;
+    stores.add(d.store_name);
+  });
+
+  document.getElementById("product").textContent = productName;
+
+  const sel = document.getElementById("store");
+  sel.innerHTML = "";
+  stores.forEach(s => {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    sel.appendChild(opt);
+  });
+}
+
+function next() {
+  const plu = document.getElementById("plu").value;
+  const store = document.getElementById("store").value;
+  const product = document.getElementById("product").textContent;
+
+  const params = new URLSearchParams({ plu, store, product });
+  window.location.href = "qty.html?" + params.toString();
+}
+</script>
+</head>
+
+<body>
+<h1>PLUスキャン</h1>
+
+<label>PLUコード</label>
+<input id="plu" oninput="searchPLU()">
+
+<p id="product" style="font-size:22px; font-weight:bold;"></p>
+
+<label>店舗</label>
+<select id="store"></select>
+
+<button onclick="nextPage()">次へ</button>
+
+</body>
+</html>

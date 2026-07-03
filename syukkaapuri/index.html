@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>出荷管理PC画面</title>
+
+  <!-- Excel読み込みライブラリ -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <!-- Firebase設定 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js";
+    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAP3EF0Wpvlzs5kLQjKLa8E9UOElolua4o",
+      authDomain: "syukka-4671d.firebaseapp.com",
+      projectId: "syukka-4671d",
+      storageBucket: "syukka-4671d.firebasestorage.app",
+      messagingSenderId: "1022812445385",
+      appId: "1:1022812445385:web:cbe73a44844e9ef0270b18"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    window.db = db;
+    window.addDoc = addDoc;
+    window.collection = collection;
+  </script>
+</head>
+
+<body>
+  <h1>出荷管理 PC 画面（テスト）</h1>
+
+  <h2>Excelを読み込む</h2>
+  <input type="file" id="excelFile" />
+
+  <script src="script.js"></script>
+</body>
+</html>

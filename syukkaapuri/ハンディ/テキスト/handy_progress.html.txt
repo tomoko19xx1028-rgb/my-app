@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>残り確認（ハンディ）</title>
+  <style>
+    body { font-family: sans-serif; padding: 15px; }
+    h1 { font-size: 22px; }
+    .store { padding: 10px; border: 1px solid #ccc; margin-bottom: 10px; }
+    .item { padding-left: 15px; }
+  </style>
+
+  <script type="module">
+    import {
+      getFirestore, collection, query, where, getDocs, orderBy, limit
+    } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+    import { app } from "./firebaseConfig.js";
+
+    const db = getFirestore(app);
+
+    async function getLatestDate() {
+      const planRef = collection(db, "daily_plan");
+      const q = query(planRef, orderBy("date", "desc"), limit(1));
+      const snap = await getDocs(q);
+      if (snap.empty) return null;
+      return snap.docs[0].data().date;
+    }
+
+    async function loadData() {
+      const date = await getLatestDate();
+      if (!date) return;
+
+      const planRef = collection(db, "daily_plan");
+      const resultRef = collection(db, "daily_result");
+
+      const planSnap = await getDocs(query(planRef, where("date", "==", date)));
+      const resultSnap = await getDocs(query(resultRef, where("date", "==", date)));
+
+      const resultMap = {};
+      resultSnap.forEach(doc => {
+        const d = doc.data();
+        const key = `${d.store_name}_${d.product_name}`;
+        resultMap[key] = Number(d.completed_qty || 0);
+      });
+
+      const storeMap = {};
+
+      planSnap.forEach(doc => {
+        const d = doc.data();
+        const key = `${d.store_name}_${d.product_name}`;
+        const remaining = Number(d.planned_qty) - (resultMap[key] || 0);
+
+        if (remaining > 0) {
+          if (!storeMap[d.store_name]) storeMap[d.store_name] = [];
+          storeMap[d.store_name].push({
+            product: d.product_name,
+            remaining: remaining
+          });
+        }
+      });
+
+      const root = document.getElementById("root");
+      root.innerHTML = "";
+
+      Object.keys(storeMap).forEach(store => {
+        const div = document.createElement("div");
+        div.className = "store";
+        div.innerHTML = `<strong>${store}</strong>`;
+
+        storeMap[store].forEach(item => {
+          const p = document.createElement("div");
+          p.className = "item";
+          p.textContent = `${item.product}：残り ${item.remaining}`;
+          div.appendChild(p);
+        });
+
+        root.appendChild(div);
+      });
+    }
+
+    loadData();
+    setInterval(loadData, 5000); // 5秒ごとに更新
+  </script>
+</head>
+
+<body>
+  <h1>残り確認（ハンディ）</h1>
+  <div id="root">読み込み中...</div>
+</body>
+</html>

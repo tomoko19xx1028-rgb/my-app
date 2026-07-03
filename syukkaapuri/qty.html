@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>数量入力</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    input { font-size: 22px; padding: 10px; width: 100%; margin-bottom: 15px; }
+    button { font-size: 22px; padding: 10px; width: 100%; }
+    .label { font-size: 20px; margin-bottom: 5px; }
+  </style>
+
+  <script type="module">
+    import {
+      getFirestore, collection, addDoc
+    } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+    import { app } from "./firebaseConfig.js";
+
+    const db = getFirestore(app);
+
+    // URLパラメータ取得
+    const params = new URLSearchParams(window.location.search);
+    const plu = params.get("plu");
+    const store = params.get("store");
+    const product = params.get("product");
+
+    window.onload = () => {
+      document.getElementById("plu").textContent = plu;
+      document.getElementById("store").textContent = store;
+      document.getElementById("product").textContent = product;
+    };
+
+    async function save() {
+      const qty = document.getElementById("qty").value;
+
+      if (!qty) {
+        alert("数量を入力してください");
+        return;
+      }
+
+      // 日本時間で日付を作成
+      const now = new Date();
+      const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+      const dateStr = jst.toISOString().slice(0, 10);
+
+      await addDoc(collection(db, "daily_result"), {
+        plu_code: plu,
+        store_name: store,
+        product_name: product,
+        completed_qty: Number(qty),
+        date: dateStr
+      });
+
+      alert("登録しました");
+
+      // 次のスキャンへ戻る
+      window.location.href = "plu.html";
+    }
+  </script>
+</head>
+
+<body>
+  <h1>数量入力</h1>
+
+  <div class="label">PLU</div>
+  <div id="plu" style="font-size:22px; font-weight:bold;"></div>
+
+  <div class="label">商品名</div>
+  <div id="product" style="font-size:22px; font-weight:bold;"></div>
+
+  <div class="label">店舗</div>
+  <div id="store" style="font-size:22px; font-weight:bold;"></div>
+
+  <div class="label">数量</div>
+  <input id="qty" type="number" placeholder="数量を入力">
+
+  <button onclick="save()">確定</button>
+</body>
+</html>
